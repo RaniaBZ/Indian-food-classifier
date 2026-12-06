@@ -23,45 +23,49 @@ kathi roll, kofta, naan, pakora, paneer, pani puri, pav bhaji, vada pav.
 
 | Model | What is trained | Trainable params | Why |
 |---|---|---|---|
-| `frozen` (baseline) | Only the new 15-way head | ~5.8k | The "before": what pretrained features alone give you |
-| `lora` | Rank-16 LoRA adapters on every attention `qkv` and `proj` layer, plus the head (via `peft`) | ~467k (2.1%) | Parameter-efficient fine-tuning |
-| `finetune` | All layers | ~21.7M | Upper bound to compare LoRA against |
+| `frozen` (baseline) | Only the new 15-way head | 5,775 | The "before": what pretrained features alone give you |
+| `lora` | Rank-16 LoRA adapters on every attention `qkv` and `proj` layer, plus the head (via `peft`) | 466,575 (2.1%) | Parameter-efficient fine-tuning |
+| `finetune` | All layers | 21,671,439 | Upper bound to compare LoRA against |
 
 All three use the same backbone (`vit_small_patch16_224`, ImageNet-21k pretrained), AdamW, cosine schedule, label smoothing, augmentation and early stopping on validation accuracy.
 
-Training uses mixed precision on a free Colab T4. Notebook: [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb).
+Training uses mixed precision on a free Colab GPU. Notebook: [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb).
 
 ## Results
 
-Official test split, 961 images, evaluated once per model (Colab T4).
+Official test split, 961 images, evaluated once per model. Raw numbers: [`results/summary.json`](results/summary.json).
 
-| Model | Trainable params | Test accuracy (95% CI) | Macro-F1 | Calibration error (ECE) |
-|---|---|---|---|---|
-| Frozen backbone (baseline) | ~5.8k | 94.7% (93.3-96.0) | 0.950 | 0.130 |
-| **LoRA** (rank 16) | ~467k (2.1%) | **97.7%** (96.7-98.5) | 0.978 | 0.107 |
-| Full fine-tune | ~21.7M | 97.7% (96.8-98.5) | 0.977 | 0.100 |
+| Model | Trainable params | Test accuracy (95% CI) | Top-3 | Macro-F1 | ECE | Train time |
+|---|---|---|---|---|---|---|
+| Frozen backbone (baseline) | 5,775 | 94.7% (93.3-96.0) | 99.4% | 0.950 | 0.130 | 190 s (6 epochs) |
+| **LoRA** (rank 16) | 466,575 (2.1%) | **97.7%** (96.7-98.5) | 99.2% | 0.978 | 0.107 | 272 s (8 epochs) |
+| Full fine-tune | 21,671,439 | 97.7% (96.8-98.5) | 99.4% | 0.977 | 0.100 | 205 s (stopped early at 6 of 8 epochs) |
 
 What this shows:
-- **Fine-tuning helps:** LoRA is about 3 points above the frozen baseline, and the confidence intervals do not overlap (about 51 wrong answers down to about 22 out of 961).
-- **LoRA matches full fine-tuning** at about 2% of the trainable parameters. The two are within 0.1 points, so I call this "matches", not "beats".
-- Calibration error is about 0.10 for both fine-tuned models. Label smoothing probably makes them underconfident; this is not yet verified.
+- **Fine-tuning helps:** LoRA is about 3 points above the frozen baseline and the confidence intervals do not overlap (roughly 51 wrong answers down to 22 out of 961).
+- **LoRA matches full fine-tuning** (both 97.7%) while training 2.1% of the parameters. The gap is within noise, so this is "matches", not "beats". Top-3 accuracy is about 99% for all three, so the models differ in how often they get the first guess right, not in whether the right dish is near the top.
+- **LoRA was not faster here.** Per epoch all three take about 32-34 s on this small model and dataset. The benefit of LoRA is the small number of trained parameters (a small adapter to store per task), not training speed.
+- **Single seed.** Each model was trained once, so differences of a few tenths of a point should not be read as real.
 
-_Still to add: top-3 accuracy, training time, error analysis, and the own-photo check below._
+### Error analysis
 
-Also reported by `evaluate.py`: per-class precision/recall/F1, confusion matrix, most confused dish pairs, the
-20 most confident wrong predictions, and accuracy when only answering above a confidence threshold
-(coverage vs accuracy at 0.5 / 0.7 / 0.9).
+The 22 remaining LoRA errors and the baseline's errors are very different:
+
+- **The baseline's main weakness was paneer** (F1 0.81, the lowest of any dish for any model). Its top confusions all involve paneer: kofta predicted as paneer (7), pav bhaji as paneer (4), paneer as kofta (3). These are all curries, which is plausible for a frozen general-purpose backbone. After fine-tuning, paneer F1 rises to 0.97-0.98 and those confusions largely disappear.
+- **What fine-tuning does not fix:** dabeli vs vada pav (3 and 2 errors for LoRA, 3 for full fine-tune) and kofta vs pakora (3 for both). Dabeli and vada pav are both bun-based potato snacks, and kofta and pakora are both fried balls, so these are understandable lookalikes. I have not inspected the individual images, so that is a hypothesis, not a finding. Dabeli is the weakest dish after fine-tuning (F1 0.94-0.95).
+- **Selective answering:** answering only when confidence is at least 0.7, LoRA answers 93.1% of images and is right 99.6% of the time. At 0.9, it answers 55.8% at 99.6%.
+- **Calibration:** ECE is about 0.10 for the fine-tuned models. Only 56% of LoRA's predictions reach 0.9 confidence although it is 97.7% accurate overall, and the rest are still about 95% accurate, which suggests the model is underconfident, probably due to label smoothing (0.1). I have not confirmed this with a reliability diagram.
+
+Also reported by `evaluate.py`: per-class precision/recall/F1, confusion matrix, and the 20 most confident wrong predictions.
 
 **Own-photo check:** _TBD: accuracy on N photos I took myself, which shows how far dataset accuracy carries over to real use._
 
-## Limitations (known before running)
+## Limitations
 
 - 15 dishes only. Anything else gets a confident wrong answer unless the confidence threshold catches it.
-- The dataset's test images come from the same source as the training images, so test accuracy will be higher than
-  accuracy on random phone photos. The own-photo check exists to measure that gap.
-- Classes are imbalanced (123 to 480 training images per dish), so macro-F1 and per-class recall are reported, not just accuracy.
-- Several dishes look alike (e.g. kofta vs paneer curries, pakora vs vada pav); expect errors there.
-- A single training seed: small differences between runs are within noise, hence the bootstrap intervals.
+- The dataset's test images come from the same source as the training images (possibly including near-duplicates), so test accuracy is likely higher than accuracy on random phone photos. The own-photo check exists to measure that gap.
+- Classes are imbalanced (123 to 480 training images per dish), so macro-F1 and per-class scores are reported, not just accuracy.
+- One training seed per model, and one test split of 961 images: small differences between models are within noise, hence the bootstrap intervals.
 
 ## Run it
 
@@ -83,7 +87,7 @@ On Colab, open the notebook instead; it handles Drive, GPU and the run order.
 src/foodclf/  data.py  model.py  train.py  evaluate.py  predict.py  metrics.py
 app/app.py    Gradio demo with a low-confidence "not sure" path
 tests/        metrics, calibration, stratified split (pure Python)
-results/      recorded evaluation JSON quoted above
+results/      summary.json: recorded evaluation numbers quoted above
 ```
 
 ## License
