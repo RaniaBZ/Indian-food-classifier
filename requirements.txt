@@ -1,0 +1,7 @@
+torch
+torchvision
+timm
+datasets
+pillow
+gradio
+peft

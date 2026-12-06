@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+runs/
+model/
+*.pt
+my_photos/
+.env
+# keep results/*.json: they are the recorded results quoted in the README
