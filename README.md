@@ -2,9 +2,9 @@
 
 [![tests](https://github.com/RaniaBZ/indian-food-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/RaniaBZ/indian-food-classifier/actions)
 
-Fine-tuning a pretrained Vision Transformer (ViT-Small) with **LoRA** to recognise 15 Indian dishes from a photo, compared against a frozen baseline and full fine-tuning, an honest error analysis and a demo that says **"not sure"** instead of guessing.
+Fine-tuning a pretrained Vision Transformer (ViT-Small) with **LoRA** to recognise 15 Indian dishes from a photo, compared against a frozen baseline and full fine-tuning, with a demo that says **"not sure"** instead of guessing.
 
-> **Status:** code and tests are done; training results are filled in below after the Colab run.
+> **Status:** all three models are trained and evaluated on the official test split (results below). Still to add: error analysis and a check on my own phone photos.
 
 ## Question this project answers
 
