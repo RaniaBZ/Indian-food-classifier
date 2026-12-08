@@ -26,7 +26,7 @@ def build_model(name: str, num_classes: int, mode: str = "finetune", pretrained:
             r=lora_r,
             lora_alpha=lora_alpha,
             lora_dropout=0.1,
-            target_modules=["qkv", "proj"],  # attention in/out projections of each ViT block
+            target_modules=["qkv", "proj"],  # attention in/out projections of each block (also matches patch_embed.proj)
             modules_to_save=["head"],  # the new classifier is trained in full
         )
         model = get_peft_model(model, cfg)

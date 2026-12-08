@@ -23,7 +23,7 @@ kathi roll, kofta, naan, pakora, paneer, pani puri, pav bhaji, vada pav.
 | Model | What is trained | Trainable params | Why |
 |---|---|---|---|
 | `frozen` (baseline) | Only the new 15-way head | 5,775 | The "before": what pretrained features alone give you |
-| `lora` | Rank-16 LoRA adapters on every attention `qkv` and `proj` layer, plus the head (via `peft`) | 466,575 (2.1%) | Parameter-efficient fine-tuning |
+| `lora` | Rank-16 LoRA adapters on every attention `qkv` and `proj` layer (and the patch-embedding `proj`, which matches by name), plus the head (via `peft`) | 466,575 (2.1%) | Parameter-efficient fine-tuning |
 | `finetune` | All layers | 21,671,439 | Upper bound to compare LoRA against |
 
 All three use the same backbone (`vit_small_patch16_224`, ImageNet-21k pretrained), AdamW, cosine schedule, label smoothing, augmentation and early stopping on validation accuracy.
